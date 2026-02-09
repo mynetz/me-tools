@@ -1,6 +1,9 @@
+#!/usr/bin/env python
+
 # Intel ME partition signature checker
 # Copyright (c) 2016 Igor Skochinsky
 # Version 0.1 2016-11-05
+# Version 0.2 2026-02-09
 #
 # This software is provided 'as-is', without any express or implied
 # warranty. In no event will the authors be held liable for any damages
@@ -27,24 +30,25 @@ def bytes2int(s, swap=True):
   num = 0
   if swap: s = s[::-1]
   for c in s:
-    num = num*256 + ord(c)
+    num = num*256 + (c if isinstance(c, int) else ord(c))
   return num
 
 if __name__ == '__main__':
-    print "Intel ME partition manifest signature checker v0.1"
+    print("Intel ME partition manifest signature checker v0.1")
     if len(sys.argv) < 2:
-        print "Usage: me_sigcheck.py FTPR_part.bin"
+        print("Usage: me_sigcheck.py FTPR_part.bin")
         sys.exit(1)
 
 f = open(sys.argv[1], "rb")
+# read header up to start of pub. key
 hdr1 = f.read(0x80)
 ver = 0
-if hdr1[0x1C:0x20]== '$MN2':
+if hdr1[0x1C:0x20]== b'$MN2':
   ver = 2
-elif hdr1[0x1C:0x20]== '$MAN':
+elif hdr1[0x1C:0x20]== b'$MAN':
   ver = 1
 if not ver:
-    print "ME manifest not found! (bad file format?)" 
+    print("ME manifest not found! (bad file format?)")
     sys.exit(2)
 
 #hash in ROM is matched against pubkey+exponent
@@ -56,15 +60,15 @@ pubkey = bytes2int(spubkey[0:0x100])
 pubexp = bytes2int(spubkey[0x100:])
 rsasig = bytes2int(f.read(0x100))
 
-print "public key:", hex(pubkey)
-print "exponent:", hex(pubexp)
-print "pubkey+exp hash:", hex(pkhash) 
-print "signature", hex(rsasig)
+print("public key:", hex(pubkey))
+print("exponent:", hex(pubexp))
+print("pubkey+exp hash:", hex(pkhash))
+print("signature", hex(rsasig))
 
 decsig = pow(rsasig, pubexp, pubkey)
 
 sigstr = hex(decsig)
-print "decrypted signature:", sigstr
+print("decrypted signature:", sigstr)
 
 # header length
 hlen = struct.unpack("<I", hdr1[4:8])[0] * 4
@@ -79,11 +83,11 @@ h = hashlib.sha256() if ver==2 else hashlib.sha1()
 h.update(hdr1)
 h.update(hdr2)
 hashstr = hex(bytes2int(h.digest(), False))
-print "manifest hash:", hashstr
+print("manifest hash:", hashstr)
 # TODO: check 0x1ff.... at the start of signature
 if sigstr.endswith(hashstr[2:]):
-   print "signature seems valid"
+   print("signature seems valid")
 else:
-   print "signature is INVALID!"
+   print("signature is INVALID!")
    sys.exit(3)
 
